@@ -1,1 +1,0 @@
-"""Text-to-FBX pipeline using AI generation APIs."""

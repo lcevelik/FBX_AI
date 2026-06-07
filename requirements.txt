@@ -1,32 +1,23 @@
 # Core
-trimesh>=4.0.0
 numpy>=1.24.0
 scipy>=1.10.0
 
 # FBX Support
-# Autodesk FBX SDK (optional, commercial license)
-# For open source: trimesh uses assimp backend
+# Autodesk FBX SDK (manual install from Autodesk)
 pygltflib>=1.16.0
 
-# Mesh Processing
-open3d>=0.17.0
-pyfqmr>=0.0.5
-pyvista>=0.42.0
-
-# 3D Generation
-# triposr  # Install separately
-# meshy     # pip install meshy
-
-# ML/Deep Learning
+# ML / Deep Learning
 torch>=2.0.0
-onnxruntime>=1.15.0
+# stable-baselines3>=2.0.0  # For RL framing agent
+# gymnasium>=0.29.0         # For RL framing agent
+
+# WebSocket Streaming
+websockets>=12.0
 
 # CLI
 click>=8.1.0
 rich>=13.0.0
 
-# Reporting
-jinja2>=3.1.0
-
-# Utilities
-pydantic>=2.0.0
+# Visualization
+# opencv-python>=4.8.0
+# matplotlib>=3.7.0

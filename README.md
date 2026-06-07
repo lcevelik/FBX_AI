@@ -1,96 +1,78 @@
-# FBX_AI — AI-Powered FBX 3D Model Intelligence
+# FBX_AI — AI Camera Pipeline for Virtual Production
 
 **Status:** 🚀 Active
-**Tags:** #fbx #ai #3d-models #virtual-production #unreal-engine
+**Tags:** #fbx #ai #camera-tracking #virtual-production #lstm #reinforcement-learning #motion-capture
 
 ## What Is This?
 
-A toolkit for using AI/ML with FBX 3D model files — analyzing, generating, optimizing, and rigging 3D assets automatically. FBX is the industry-standard interchange format (Autodesk Filmbox) used across Maya, 3ds Max, MotionBuilder, Blender, and Unreal Engine. This project brings AI capabilities to the FBX pipeline.
+A pipeline that extracts camera tracking data from FBX files, normalizes it for AI consumption, trains models to predict/style-transfer/compose camera movements, and writes results back to production formats (FBX/JSON/CSV/WebSocket).
+
+## Why
+
+Live tracking data from camera systems (Mo-Sys, Stype, Ncam) produces rich motion patterns. An AI trained on this data can:
+- **Autocomplete** camera paths from partial input
+- **Add organic human imperfections** to robotic camera moves
+- **Automatically frame and track subjects** using reinforcement learning
+
+This bridges the gap between manual camera operation and AI-assisted virtual production.
+
+---
+
+## Pipeline Architecture
+
+```
+FBX Files (tracking data)
+    │
+    ▼
+┌─────────────────────────┐
+│  1. Parse & Extract     │  FBX SDK → camera transforms per frame
+│  2. Normalize           │  Coordinate align, resample, relative motion
+│  3. AI Models           │  LSTM/TCN, Autoencoder, PPO
+│  4. Write Back          │  FBX / JSON / CSV / WebSocket → Unreal
+└─────────────────────────┘
+```
 
 ---
 
 ## Core Modules
 
-### 1. FBX Analyzer — AI-Powered Model Intelligence
-Parse FBX files and extract structured data for AI consumption.
+### 1. FBX Parser — Camera Data Extraction
+Extract animated camera transforms from FBX files using Autodesk FBX SDK.
 
-**Capabilities:**
-- Extract mesh geometry (vertices, faces, normals, UVs)
-- Extract skeleton/bone hierarchy and skinning weights
-- Extract animation clips and keyframes
-- Extract materials and texture references
-- Compute mesh quality metrics (poly count, triangle ratio, manifold check, bounding box)
-- Detect mesh issues (degenerate faces, non-manifold edges, flipped normals)
-- Generate structured JSON summary of FBX contents
+**Extract per frame (t):**
+- Position: Translation vectors (X, Y, Z)
+- Rotation: Quaternion (W, X, Y, Z) — preferred over Euler to avoid gimbal lock
+- Lens: Focal Length, FOV, Aperture
 
-**Use Cases:**
-- Automated asset auditing before import to game engine
-- Quality gate in asset pipeline (reject bad models)
-- Catalog large FBX libraries for search/discovery
-- Feed 3D data into LLM for natural language queries ("find all character models with more than 50 bones")
+**Tools:** Autodesk FBX Python SDK, FBX2glTF + pygltflib (fallback)
 
-### 2. FBX Generator — Text/Image to FBX
-Generate 3D models in FBX format from text prompts or reference images.
+### 2. Data Normalization
+- **Coordinate Alignment** — Maya Y-up → Unreal Z-up
+- **Framerate Resampling** — Resample to fixed FPS (24/30/60) for uniform Δt
+- **Relative Positioning** — Convert absolute world-space to relative velocity vectors (ΔX, ΔY, ΔZ)
 
-**Pipeline:**
-```
-Text Prompt → LLM Enhancement → 3D Generation → FBX Export
-Image Input → Feature Extraction → 3D Reconstruction → FBX Export
-```
+### 3. AI Models
 
-**Tools & Models:**
-- **TripoSR** — Single image to 3D mesh (fast, open source)
-- **InstantMesh** — Image to 3D with better geometry
-- **Shap-E** (OpenAI) — Text/image to 3D
-- **Meshy.ai** — Cloud API, text/image to FBX
-- **Tripo3D** — Cloud API with FBX export
-- **Point-E / Shap-E** — Point cloud / implicit to mesh
+#### A. Camera Motion Autocomplete (LSTM/TCN)
+Feed first 50 frames → generate next 200 frames.
+- Input: (Batch, Seq_Length, 11 features) — [X, Y, Z, Qx, Qy, Qz, Qw, FOV, focal_length, velocity_xyz]
+- Loss: MSE against ground-truth FBX path
 
-**Export:** Convert generated meshes (OBJ, PLY, GLB) → FBX via trimesh or Autodesk FBX SDK
+#### B. Style Transfer (1D Conv Autoencoder / Diffusion)
+"Make this robotic move look handheld"
+- Add realistic high-frequency noise profiles from real tracker logs
+- Train on pristine vs handheld motion pairs
 
-### 3. FBX Optimizer — AI-Driven LOD & Cleanup
-Automatically optimize FBX assets for performance.
+#### C. Framing & Composition Agent (PPO RL)
+Auto-track actor within 3D scene.
+- Input: Actor position + camera's current transform matrix
+- Reward: Keep actor in "Rule of Thirds" bounding box + minimize erratic accelerations
 
-**Capabilities:**
-- **LOD Generation** — Create Level-of-Detail variants (LOD0→LOD1→LOD2) via mesh decimation
-- **Smart Decimation** — AI-guided polygon reduction that preserves visual fidelity
-- **Mesh Cleanup** — Remove doubles, fix normals, fill holes, triangulate
-- **Material Consolidation** — Merge redundant materials, optimize texture references
-- **Skeleton Optimization** — Remove unused bones, simplify bone hierarchy
-- **Animation Compression** — Reduce keyframe count while preserving motion quality
-- **Batch Processing** — Optimize entire asset libraries in parallel
-
-**Tools:**
-- `trimesh` — Python mesh processing
-- `pyfqmr` — Fast quadric mesh reduction
-- Blender CLI — Batch decimation via `bpy`
-- Autodesk FBX SDK — Direct FBX manipulation
-
-### 4. FBX Rigger — AI-Assisted Rigging
-Automatically add skeletons and skinning to static meshes.
-
-**Capabilities:**
-- **Auto-Rigging** — Predict skeleton placement for characters/props
-- **Skinning Weight Prediction** — AI-painted vertex weights
-- **Animation Retargeting** — Map animations from one skeleton to another
-- **Pose Estimation** — Predict rest pose from mesh geometry
-
-**Tools & Research:**
-- **SMPL/SMPL-X** — Body model with learned shape space
-- **Mixamo** — Auto-rigging API (Adobe)
-- **DeepLocal** — Research on neural rigging
-- **MotionRetargeting** — Skeleton mapping algorithms
-
-### 5. FBX QA — Automated Quality Assessment
-Score and classify FBX assets using ML models.
-
-**Capabilities:**
-- **Geometry Quality Score** — Triangle quality, aspect ratio, planarity
-- **UV Quality** — Overlap detection, coverage, seam analysis
-- **Material Quality** — PBR compliance, missing textures, resolution check
-- **Animation Quality** — Jerkiness, foot sliding, interpenetration detection
-- **Comparative Scoring** — Rank multiple FBX variants of same asset
-- **Benchmark Dataset** — Build labeled dataset of good/bad FBX assets
+### 4. Write Back to Production
+- **JSON/CSV** — Parse in Unreal via Blueprint/Python
+- **FBX SDK** — Create FbxCamera, bind FbxAnimCurve, inject keyframes
+- **WebSocket** — Real-time streaming to Unreal Live Link
+- **Unreal Python** — Editor Utility for Level Sequence import
 
 ---
 
@@ -98,38 +80,14 @@ Score and classify FBX assets using ML models.
 
 | Component | Tool |
 |-----------|------|
-| FBX Parsing | `fbx` (Autodesk SDK), `trimesh`, `open3d` |
-| Mesh Processing | `trimesh`, `pyfqmr`, `open3d`, `pyvista` |
-| 3D Generation | TripoSR, InstantMesh, Meshy API, Tripo3D API |
-| ML/Deep Learning | PyTorch, ONNX Runtime |
-| FBX Export | Autodesk FBX SDK (Python), `trimesh` export |
-| CLI Interface | Click / Typer |
-| Batch Processing | multiprocessing, async |
-| Visualization | Open3D, matplotlib, trimesh viewer |
-
----
-
-## Quick Start
-
-```bash
-# Install
-pip install -r requirements.txt
-
-# Analyze an FBX file
-python -m fbx_ai analyze path/to/model.fbx
-
-# Generate FBX from text
-python -m fbx_ai generate "a medieval sword with ornate handle" -o sword.fbx
-
-# Optimize FBX for game engine
-python -m fbx_ai optimize path/to/heavy_model.fbx --target-tris 10000
-
-# Batch QA on a folder
-python -m fbx_ai qa path/to/assets/ --report report.json
-
-# Auto-rig a character
-python -m fbx_ai rig path/to/character.obj -o character_rigged.fbx
-```
+| FBX Parsing | Autodesk FBX SDK (Python), FBX2glTF + pygltflib |
+| Normalization | NumPy, SciPy (interpolation) |
+| Path Prediction | PyTorch LSTM/TCN |
+| Style Transfer | PyTorch 1D Conv Autoencoder / DDPM |
+| Framing Agent | Stable-Baselines3 PPO + Gymnasium |
+| Streaming | websockets (asyncio) |
+| UE Integration | Live Link, Level Sequence, Blueprint, Python Editor Utility |
+| Visualization | OpenCV, matplotlib |
 
 ---
 
@@ -139,36 +97,39 @@ python -m fbx_ai rig path/to/character.obj -o character_rigged.fbx
 FBX_AI/
 ├── fbx_ai/
 │   ├── __init__.py
-│   ├── cli.py              # CLI entry point
-│   ├── analyzer/           # FBX parsing & analysis
-│   │   ├── parser.py       # FBX file parsing
-│   │   ├── metrics.py      # Mesh quality metrics
-│   │   └── reporter.py     # JSON/HTML reports
-│   ├── generator/          # Text/Image → FBX
-│   │   ├── text_to_fbx.py  # Text prompt pipeline
-│   │   ├── image_to_fbx.py # Image input pipeline
-│   │   └── exporters.py    # Format conversion
-│   ├── optimizer/          # LOD & cleanup
-│   │   ├── decimate.py     # Mesh decimation
-│   │   ├── cleanup.py      # Mesh repair
-│   │   ├── lod.py          # LOD chain generation
-│   │   └── batch.py        # Batch processing
-│   ├── rigger/             # Auto-rigging
-│   │   ├── skeleton.py     # Skeleton prediction
-│   │   ├── skinning.py     # Weight painting
-│   │   └── retarget.py     # Animation retargeting
-│   ├── qa/                 # Quality assessment
-│   │   ├── scorer.py       # Quality scoring
-│   │   ├── classifier.py   # Good/bad classification
-│   │   └── benchmark.py    # Benchmark dataset tools
+│   ├── cli.py                  # CLI entry point
+│   ├── parser/                 # FBX camera extraction
+│   │   ├── fbx_sdk.py          # Autodesk FBX SDK parser
+│   │   ├── gltf_fallback.py    # FBX2glTF + pygltflib fallback
+│   │   └── models.py           # Dataclasses for camera data
+│   ├── normalize/              # Data normalization
+│   │   ├── coordinates.py      # Coordinate system conversion
+│   │   ├── resample.py         # Framerate resampling
+│   │   ├── relative.py         # Relative motion vectors
+│   │   └── features.py         # Feature vector assembly
+│   ├── models/                 # AI models
+│   │   ├── path_predictor.py   # LSTM/TCN camera path prediction
+│   │   ├── style_transfer.py   # 1D Conv Autoencoder / Diffusion
+│   │   └── framing_agent.py    # PPO RL framing agent
+│   ├── export/                 # Write back to production
+│   │   ├── fbx_write.py        # FBX SDK write-back
+│   │   ├── json_export.py      # JSON/CSV export
+│   │   ├── websocket_stream.py # Real-time WebSocket streaming
+│   │   └── unreal_import.py    # Unreal Engine import helpers
+│   ├── training/               # Training pipeline
+│   │   ├── dataset.py          # Dataset loading & splitting
+│   │   ├── train_predictor.py  # Train path prediction model
+│   │   ├── train_style.py      # Train style transfer model
+│   │   └── train_framing.py    # Train RL framing agent
 │   └── utils/
-│       ├── fbx_compat.py   # FBX format compatibility
-│       └── mesh_utils.py   # Common mesh operations
+│       └── visualization.py    # Plot camera paths, compare motions
 ├── tests/
 ├── examples/
+├── data/                       # Sample FBX files, training data
 ├── docs/
 ├── requirements.txt
 ├── setup.py
+├── PROJECT.md
 └── README.md
 ```
 
@@ -177,68 +138,59 @@ FBX_AI/
 ## Roadmap
 
 ### Phase 1 — Foundation (Week 1-2)
-- [ ] FBX parser using Autodesk FBX SDK + trimesh fallback
-- [ ] Mesh extraction (vertices, faces, normals, UVs)
-- [ ] Skeleton/bone hierarchy extraction
-- [ ] Basic CLI: `analyze` command
-- [ ] JSON output format
+- [ ] Install FBX SDK, test Python bindings
+- [ ] FBX parser that extracts camera transforms
+- [ ] Data normalization pipeline (coordinate align, resample, relative motion)
+- [ ] Export to JSON/CSV
+- [ ] CLI: `fbx_ai extract camera.fbx`
 
-### Phase 2 — Analysis & QA (Week 3-4)
-- [ ] Mesh quality metrics (triangle quality, manifold check, degenerate detection)
-- [ ] UV analysis (overlap, coverage, seam detection)
-- [ ] Material audit (PBR compliance, missing textures)
-- [ ] QA scoring system
-- [ ] HTML report generation
+### Phase 2 — Data Collection (Week 3-4)
+- [ ] Record training data from tracking system
+- [ ] Build dataset of camera movements (label: handheld, crane, dolly, etc.)
+- [ ] Create train/val/test splits
+- [ ] Dataset class for PyTorch DataLoader
 
-### Phase 3 — Optimization (Week 5-6)
-- [ ] Mesh decimation with quality preservation
-- [ ] LOD chain generation (auto LOD0→LOD1→LOD2)
-- [ ] Mesh cleanup (doubles removal, normal fix, hole filling)
-- [ ] Material consolidation
-- [ ] Batch processing pipeline
+### Phase 3 — Model Training (Week 5-8)
+- [ ] Train path prediction model (LSTM/TCN)
+- [ ] Train style transfer model (Autoencoder or Diffusion)
+- [ ] Evaluate on held-out test sequences
+- [ ] Training metrics dashboard
 
-### Phase 4 — Generation (Week 7-8)
-- [ ] TripoSR integration for image-to-3D
-- [ ] Text-to-3D via API (Meshy/Tripo3D)
-- [ ] Generated mesh → FBX export pipeline
-- [ ] Basic prompt enhancement with LLM
+### Phase 4 — Integration (Week 9-10)
+- [ ] Inference pipeline (input partial path → output full path)
+- [ ] WebSocket streaming to Unreal
+- [ ] Unreal Blueprint for real-time camera control
+- [ ] Level Sequence import script
 
-### Phase 5 — Rigging (Week 9-10)
-- [ ] Auto-skeleton prediction for bipeds
-- [ ] Skinning weight prediction
-- [ ] Animation retargeting between skeletons
-- [ ] Mixamo API integration
-
-### Phase 6 — Production (Week 11-12)
-- [ ] Batch processing with progress tracking
-- [ ] Unreal Engine import integration
-- [ ] REST API for pipeline integration
+### Phase 5 — Refinement (Week 11-12)
+- [ ] RL framing agent training
+- [ ] A/B testing with human operators
+- [ ] Performance optimization for real-time
 - [ ] Documentation & examples
 
 ---
 
-## FBX Format Reference
+## Open Questions
 
-FBX (Filmbox) key data structures:
-- **Mesh** — Polygon geometry with vertices, normals, UVs, vertex colors
-- **Skeleton** — Bone hierarchy with parent-child relationships
-- **Skin** — Deformer connecting mesh vertices to bones (skinning weights)
-- **Animation** — Keyframed curves for bone transforms, morph targets
-- **Material** — PBR/Blinn/Phong shaders with texture slots
-- **Texture** — Image file references with UV mapping
-- **AnimationStack/Layer** — Organized animation clips
+- Which tracking system produces the input FBX files? (Mo-Sys, Stype, tracked lens encoders?)
+- Target production environment — Unreal, Unity, or DCC tools?
+- Real-time inference or offline batch processing?
+- Training dataset size — how many hours of tracking data are available?
+- Should the model output be validated against cinematographic rules automatically?
+- Integration with existing virtual production stages (LED walls, genlock)?
 
 ---
 
 ## Related Projects
 
-- **Unreal GSplat Generator** — Text/image to 3DGS in UE editor
-- **SplatCloud** — 3DGS pipeline-as-a-service
 - **FonixFlow** — AI-powered virtual production platform
-- **filesync** — UE file sync tool
+- **FonixFlow Tracker Setup** — UE plugin for camera tracking (Live Link)
+- **Ultimatte** — BMD Ultimatte 12 control
 
----
+## References
 
-## License
-
-MIT
+- Autodesk FBX SDK Documentation
+- LSTM/TCN papers on motion prediction
+- PPO implementations for camera control
+- Diffusion models for motion style transfer
+- Mo-Sys StarTracker, Stype RedSpy, Ncam Reality

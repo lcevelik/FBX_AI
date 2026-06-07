@@ -1,1 +1,0 @@
-"""Animation retargeting between skeletons."""

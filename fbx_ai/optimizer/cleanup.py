@@ -1,1 +1,0 @@
-"""Mesh cleanup — remove doubles, fix normals, fill holes."""

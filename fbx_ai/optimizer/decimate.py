@@ -1,1 +1,0 @@
-"""Mesh decimation with quality preservation."""

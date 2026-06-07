@@ -1,1 +1,0 @@
-"""Quality scoring for FBX assets."""

@@ -1,1 +1,0 @@
-"""FBX export utilities — convert meshes to FBX format."""

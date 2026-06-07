@@ -1,1 +1,0 @@
-"""Good/bad asset classification using ML."""

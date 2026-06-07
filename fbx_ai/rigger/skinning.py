@@ -1,1 +1,0 @@
-"""Skinning weight prediction and painting."""

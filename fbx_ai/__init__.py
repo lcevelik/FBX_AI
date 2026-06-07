@@ -1,7 +1,8 @@
 """
-FBX_AI — AI-Powered FBX 3D Model Intelligence
+FBX_AI — AI Camera Pipeline for Virtual Production
 
-Analyze, generate, optimize, and rig FBX 3D models using AI/ML.
+Extract camera tracking data from FBX files, normalize for AI,
+train models, write back to production formats.
 """
 
 __version__ = "0.1.0"
