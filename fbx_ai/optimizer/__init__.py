@@ -1,0 +1,1 @@
+"""Optimizer module — LOD generation, mesh decimation, cleanup."""

@@ -1,0 +1,1 @@
+"""QA module — Automated quality assessment."""

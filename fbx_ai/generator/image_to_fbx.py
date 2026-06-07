@@ -1,0 +1,1 @@
+"""Image-to-FBX pipeline using 3D reconstruction models."""

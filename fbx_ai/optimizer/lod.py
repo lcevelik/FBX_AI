@@ -1,0 +1,1 @@
+"""LOD chain generation (LOD0 → LOD1 → LOD2)."""

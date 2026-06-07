@@ -1,0 +1,1 @@
+"""Rigger module — AI-assisted auto-rigging."""

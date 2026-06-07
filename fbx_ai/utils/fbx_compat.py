@@ -1,0 +1,1 @@
+"""FBX format compatibility utilities."""
